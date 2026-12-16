@@ -1,0 +1,23 @@
+# ---- macOS ----
+.DS_Store
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# ---- Rust / Cargo ----
+target/
+*.rs.bk
+
+# ---- 编辑器 / IDE ----
+.idea/
+.vscode/
+*.iml

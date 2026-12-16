@@ -477,7 +477,7 @@ impl VenueApp {
             .child(div().text_color(muted).child(date.to_string()))
     }
 
-    /// 「下单时间」输入：文本框 + 一键设为「当前时刻 + 2 分钟」。
+    /// 「下单时间」输入：文本框 + 一键设为「当前时刻 + 1 分钟」。
     ///
     /// 输入支持 `YYYY-MM-DD HH:MM:SS` 或 `HH:MM:SS`，留空表示点击下单后立即开始。
     fn run_at_field(input: &Entity<InputState>, enabled: bool, cx: &mut Context<Self>) -> impl IntoElement {
@@ -489,21 +489,21 @@ impl VenueApp {
                     .items_center()
                     .child(div().child("下单时间（留空立即）"))
                     .child(
-                        Button::new("run-at-now-plus-2")
+                        Button::new("run-at-now-plus-1")
                             .outline()
-                            .label("现在+2分钟")
+                            .label("现在+1分钟")
                             .disabled(!enabled)
                             .on_click(cx.listener(move |this, _, window, cx| {
-                                this.set_run_at_now_plus_2min(window, cx);
+                                this.set_run_at_now_plus_1min(window, cx);
                             })),
                     ),
             )
             .child(Input::new(input).disabled(!enabled))
     }
 
-    /// 把「下单时间」填入当前时刻 + 2 分钟（含日期），便于快速联调。
-    fn set_run_at_now_plus_2min(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let target = Local::now().naive_local() + ChronoDuration::minutes(2);
+    /// 把「下单时间」填入当前时刻 + 1 分钟（含日期），便于快速联调。
+    fn set_run_at_now_plus_1min(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let target = Local::now().naive_local() + ChronoDuration::minutes(1);
         let text = target.format("%Y-%m-%d %H:%M:%S").to_string();
         self.run_at_input.update(cx, |state, cx| state.set_value(text.clone(), window, cx));
         self.log(format!("下单时间已设为 {text}"));
