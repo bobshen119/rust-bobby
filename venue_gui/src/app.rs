@@ -18,7 +18,6 @@ use chrono::{Duration as ChronoDuration, Local};
 use gpui_kit::component::IndexPath;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputState};
-use gpui_kit::component::notification::Notification;
 use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 use gpui_kit::component::searchable_list::SearchableListItem;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
@@ -36,6 +35,20 @@ use crate::order::{Order, OrderInput, validate_order};
 struct LogLine {
     level: LogLevel,
     text: String,
+}
+
+/// 居中提示的严重程度，决定边框与文字颜色。
+#[derive(Clone, Copy)]
+enum HintKind {
+    Success,
+    Warning,
+    Error,
+}
+
+/// 一条显示在窗口正中的提示，到点自动消失。
+struct Hint {
+    text: String,
+    kind: HintKind,
 }
 
 /// 日期下拉里的一项。
@@ -66,6 +79,9 @@ impl SearchableListItem for DateOption {
 
 /// 日期下拉可选的未来天数（含今天）。
 const DATE_OPTION_DAYS: u32 = 14;
+
+/// 居中提示的显示时长。
+const HINT_DURATION: Duration = Duration::from_millis(3000);
 
 /// 后台线程回传界面的消息。
 enum Msg {
@@ -101,6 +117,10 @@ pub struct VenueApp {
     loading_fields: bool,
     booking: bool,
     cancel: Arc<AtomicBool>,
+    /// 当前居中提示；到点自动清空。
+    hint: Option<Hint>,
+    /// 提示序号：定时器到点时用它判断提示是否已被新的顶替。
+    hint_seq: u64,
     tx: Sender<Msg>,
 }
 
@@ -206,6 +226,8 @@ impl VenueApp {
             loading_fields: false,
             booking: false,
             cancel: Arc::new(AtomicBool::new(false)),
+            hint: None,
+            hint_seq: 0,
             tx,
         };
         app.log(app.config_source.clone());
@@ -255,7 +277,7 @@ impl VenueApp {
                 self.fetch_status = Some((true, text.clone()));
                 self.grid_cells.clear();
                 self.fields = list.fields;
-                window.push_notification(Notification::success(text), cx);
+                self.show_hint(text, HintKind::Success, cx);
             }
             Msg::Fields(Err(e)) => self.fetch_failed(e, window, cx),
             Msg::Finished(ok) => {
@@ -266,13 +288,13 @@ impl VenueApp {
                 } else {
                     self.log_warn(text.to_string());
                 }
-                let note = if ok { Notification::success(text) } else { Notification::warning(text) };
-                window.push_notification(note, cx);
+                let kind = if ok { HintKind::Success } else { HintKind::Warning };
+                self.show_hint(text, kind, cx);
             }
         }
     }
 
-    fn fetch_failed(&mut self, reason: String, window: &mut Window, cx: &mut Context<Self>) {
+    fn fetch_failed(&mut self, reason: String, _window: &mut Window, cx: &mut Context<Self>) {
         self.loading_fields = false;
         self.verified_token = None;
         self.fields.clear();
@@ -280,7 +302,7 @@ impl VenueApp {
         let text = format!("获取场地失败：{reason}");
         self.log_error(text.clone());
         self.fetch_status = Some((false, text.clone()));
-        window.push_notification(Notification::error(text), cx);
+        self.show_hint(text, HintKind::Error, cx);
     }
 
     /// 追加一条日志；按严重程度着色，错误在界面上以红色加粗突出。
@@ -320,12 +342,31 @@ impl VenueApp {
         self.verified_token.as_deref() == Some(Self::text(&self.token_input, cx).as_str())
     }
 
-    fn notify_error(&mut self, title: &str, lines: &[String], window: &mut Window, cx: &mut Context<Self>) {
+    /// 弹一条显示在窗口正中的提示，`HINT_DURATION` 后自动消失。
+    fn show_hint(&mut self, text: impl Into<String>, kind: HintKind, cx: &mut Context<Self>) {
+        self.hint = Some(Hint { text: text.into(), kind });
+        self.hint_seq = self.hint_seq.wrapping_add(1);
+        let seq = self.hint_seq;
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(HINT_DURATION).await;
+            this.update(cx, |this, cx| {
+                // 期间又弹了新提示（序号变了）就交给新的那条自己收尾。
+                if this.hint_seq == seq {
+                    this.hint = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn notify_error(&mut self, title: &str, lines: &[String], _window: &mut Window, cx: &mut Context<Self>) {
         for l in lines {
             self.log_error(format!("{title}：{l}"));
         }
         let msg = format!("{title}\n{}", lines.join("\n"));
-        window.push_notification(Notification::error(msg), cx);
+        self.show_hint(msg, HintKind::Error, cx);
     }
 
     /// 顶部日期下拉改变：旧列表随之失效；token 仍有效时自动按新日期重新获取。
@@ -838,13 +879,20 @@ impl VenueApp {
 
 impl Render for VenueApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
-        let (border, muted, bg, danger) = (
-            theme.border,
-            theme.muted_foreground,
-            theme.background,
-            theme.danger,
-        );
+        // 先把主题里的颜色拷贝成独立局部变量（Hsla 是 Copy），
+        // 让 `cx` 的不可变借用在此结束，后面 render_grid(cx) 才能可变借用。
+        let (border, muted, bg, danger, success, warning, popover) = {
+            let theme = cx.theme();
+            (
+                theme.border,
+                theme.muted_foreground,
+                theme.background,
+                theme.danger,
+                theme.success,
+                theme.warning,
+                theme.popover,
+            )
+        };
 
         let busy = self.loading_fields || self.booking;
         let step1_ok = self.step1_ok(cx) && !self.fields.is_empty();
@@ -919,5 +967,36 @@ impl Render for VenueApp {
                             .child(self.render_logs(cx)),
                     ),
             )
+            .children(self.hint.as_ref().map(|hint| {
+                let color = match hint.kind {
+                    HintKind::Success => success,
+                    HintKind::Warning => warning,
+                    HintKind::Error => danger,
+                };
+                // 铺满整个窗口的透明图层，把提示卡片摆在正中央。
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .max_w(px(540.))
+                            .px_4()
+                            .py_3()
+                            .rounded(px(8.))
+                            .border_1()
+                            .border_color(color)
+                            .bg(popover)
+                            .text_color(color)
+                            .shadow(vec![
+                                BoxShadow::new(px(0.), px(10.), hsla(0., 0., 0., 0.12))
+                                    .blur_radius(px(7.5))
+                                    .spread_radius(px(-3.)),
+                            ])
+                            .child(hint.text.clone()),
+                    )
+            }))
     }
 }
