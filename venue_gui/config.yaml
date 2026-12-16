@@ -1,0 +1,37 @@
+# 场馆预订工具配置（修改后重启程序生效）
+
+# 接口地址
+base_url: "https://api3.dongxinwl.cn/api-app/book/field"
+
+# 场馆与项目
+store_id: "100026001004"
+store_name: "东莞"
+project_id: "1"
+
+# 支付方式 ID（4 = 现金）。价格为 0 时走免支付分支，不使用该值
+pay_id: "4"
+
+# 请求超时（秒）
+request_timeout_seconds: 10
+
+# 预订默认值（界面启动时填入，可在界面中修改）
+booking:
+  # 预订几天后的场地
+  days_ahead: 3
+  # 下单时间（提交订单的时刻）：YYYY-MM-DD HH:MM:SS 或 HH:MM:SS（当天）；
+  # 留空则默认填入当天 12:00:00，清空该框表示点击下单后立即开始
+  run_at: ""
+  # 最多重试轮数
+  rounds: 10
+  # 每个场地线程启动的间隔（秒）
+  interval_seconds: 2.0
+  # 默认开始/结束时间
+  start_time: "16:00"
+  end_time: "17:00"
+  # 半小时价格（0 表示免费）
+  price: 0
+  # 场地表格第一行对应的整点（用于计算 rowsIndex）
+  base_hour: 7
+  # 定场模式表格的时间轴（半小时一行，起止均为 HH:MM，终点不含）
+  business_start: "07:00"
+  business_end: "22:00"
