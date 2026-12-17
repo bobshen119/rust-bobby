@@ -1,0 +1,35 @@
+# ===== 场馆自动下单配置 =====
+# 运行 `uv run python main.py` 时读取本文件。
+
+# token：每次启动前由用户在终端输入，这里留空即可。
+token: "Bearer Eel7jKzVvugdBvo9M0OqOEIWVOoIVtnYBALXVR_prEaBs1S316SjK-QuV37A4hrEbBPDmCrVsgt9dm4ddg2neXYVfboGiXVQGuew7xb9i0KHhzzeKXSWbIcxrNqnQpyG"
+
+# 下单接口地址（文档已总结，直接使用）
+base_url: "https://api3.dongxinwl.cn/api-app/book/field"
+
+# 场馆 id / 项目 id
+st_id: "100026001004"
+project_id: "1"
+
+# 最大轮数：跑完这么多轮仍未成功则判定失败
+rounds: 100
+
+# 下单间隔（秒）：每轮每个场地之间的等待时间，在 [interval_min, interval_max] 内随机取一个值
+interval_min: 0.2
+interval_max: 0.4
+
+# 下单开始时间（HH:MM:SS）：提前于 12:00:00，避免与服务器时间不一致
+run_at: "11:59:55"
+
+# 下单日期 = 运行当天 + days_ahead 天（当天 12 点后才能订 3 天后的场地）
+days_ahead: 3
+
+# 下单时段（HH:MM，半小时对齐）：默认 20:00-22:00 共 2 小时
+start_time: "20:00"
+end_time: "22:00"
+
+# 下单场地：真实场地号，按 /list 返回的 fieldName 或 fieldId 完全匹配
+fields: ["硬地场1", "硬地场2", "硬地场3", "硬地场4", "硬地场5", "硬地场6", "硬地场7"]
+
+# 半小时单价（元）：仅当 /list 未返回该时段价格时作为兜底；默认 30 元/半小时
+price: 30
