@@ -193,11 +193,12 @@ impl VenueApp {
             }
         })
         .detach();
-        // 下单时间：配置留空时默认填入「当天 12:00:00」，清空输入框即为立即下单。
+        // 下单时间：配置留空时默认填入「当天 11:59:50」（放号前 10 秒，提前把请求准备好），
+        // 清空输入框即为立即下单。
         let default_run_at = if b.run_at.trim().is_empty() {
             Local::now()
                 .date_naive()
-                .and_hms_opt(12, 0, 0)
+                .and_hms_opt(11, 59, 50)
                 .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
                 .unwrap_or_default()
         } else {

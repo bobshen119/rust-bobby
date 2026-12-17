@@ -19,12 +19,12 @@ booking:
   # 预订几天后的场地
   days_ahead: 3
   # 下单时间（提交订单的时刻）：YYYY-MM-DD HH:MM:SS 或 HH:MM:SS（当天）；
-  # 留空则默认填入当天 12:00:00，清空该框表示点击下单后立即开始
+  # 留空则默认填入当天 11:59:50，清空该框表示点击下单后立即开始
   run_at: ""
   # 最多重试轮数
-  rounds: 10
+  rounds: 100
   # 每个场地线程启动的间隔（秒）
-  interval_seconds: 2.0
+  interval_seconds: 0.5
   # 默认开始/结束时间
   start_time: "16:00"
   end_time: "17:00"

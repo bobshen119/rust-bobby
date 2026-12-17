@@ -28,8 +28,8 @@ impl Default for BookingConfig {
         Self {
             days_ahead: 3,
             run_at: String::new(),
-            rounds: 10,
-            interval_seconds: 2.0,
+            rounds: 100,
+            interval_seconds: 0.5,
             start_time: "16:00".into(),
             end_time: "17:00".into(),
             price: 0,
@@ -104,7 +104,7 @@ mod tests {
     fn 空文件使用默认值() {
         let cfg = Config::from_yaml("{}").unwrap();
         assert_eq!(cfg.store_id, "100026001004");
-        assert_eq!(cfg.booking.rounds, 10);
+        assert_eq!(cfg.booking.rounds, 100);
     }
 
     #[test]
