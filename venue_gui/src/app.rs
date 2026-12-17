@@ -30,6 +30,7 @@ use crate::client::{Field, FieldList, VenueClient};
 use crate::config::Config;
 use crate::grid::{grid_range, toggle_cell};
 use crate::order::{Order, OrderInput, validate_order};
+use crate::slots::get_half_hour_slots;
 
 /// 一条日志记录。
 struct LogLine {
@@ -277,6 +278,8 @@ impl VenueApp {
                 self.fetch_status = Some((true, text.clone()));
                 self.grid_cells.clear();
                 self.fields = list.fields;
+                // 刷新后默认把场地表滚到底部（下一帧布局时生效），晚上时段的格子通常在底部。
+                self.grid_scroll.scroll_to_bottom();
                 self.show_hint(text, HintKind::Success, cx);
             }
             Msg::Fields(Err(e)) => self.fetch_failed(e, window, cx),
@@ -551,19 +554,22 @@ impl VenueApp {
         cx.notify();
     }
 
-    /// 定场表格的时间行（半小时一行），取自 `/list` 响应里第一块场地的格况。
+    /// 定场表格的时间行（半小时一行），由配置的营业时间生成。
     ///
-    /// 直接用接口返回的时间轴，避免与配置的营业时间不一致导致行号错位。
+    /// 刻意不用 `/list` 返回的时间轴：目标日期的时段在放号时间（如 12:00）之前还没
+    /// 放出来，接口此时可能根本不返回 `timeList`。用配置轴能保证放号前后表格形状一致，
+    /// 从而支持「放号前先选好场地与时间、到点自动抢」的计划式下单。
     fn grid_labels(&self) -> Vec<String> {
-        self.fields
-            .first()
-            .map(|f| f.cells.iter().map(|c| c.start_time.clone()).collect())
+        let b = &self.config.booking;
+        get_half_hour_slots(&b.business_start, &b.business_end, b.base_hour)
+            .map(|slots| slots.iter().map(|s| s.start_time.clone()).collect())
             .unwrap_or_default()
     }
 
-    /// 点选一个格子：仅可订格可点；只允许同一场地、时间连续的格子；再点已选中的格子即取消。
+    /// 点选一个格子：任何格子都可点（放号前接口不返回格况，不能因此挡住预选）；
+    /// 只允许同一场地、时间连续的格子；再点已选中的格子即取消。
     fn toggle_grid_cell(&mut self, col: usize, row: usize) {
-        if !self.fields.get(col).map(|f| f.available_at(row)).unwrap_or(false) {
+        if col >= self.fields.len() {
             return;
         }
         self.grid_cells = toggle_cell(&self.grid_cells, col, row);
@@ -627,16 +633,17 @@ impl VenueApp {
 
     /// 定场内容：仿小程序的「场地 × 时间」表格，点格多选。
     fn render_grid(&mut self, cx: &mut Context<Self>) -> AnyElement {
-        let theme = cx.theme();
-        let (border, muted, primary, foreground, primary_foreground, success, danger) = (
-            theme.border,
-            theme.muted_foreground,
-            theme.primary,
-            theme.foreground,
-            theme.primary_foreground,
-            theme.success,
-            theme.danger,
-        );
+        let (border, muted, primary, foreground, primary_foreground, bg) = {
+            let theme = cx.theme();
+            (
+                theme.border,
+                theme.muted_foreground,
+                theme.primary,
+                theme.foreground,
+                theme.primary_foreground,
+                theme.background,
+            )
+        };
 
         let step1_ok = self.step1_ok(cx) && !self.fields.is_empty();
         let enabled = step1_ok && !self.booking;
@@ -676,16 +683,14 @@ impl VenueApp {
             ];
             for col in 0..self.fields.len() {
                 let field = &self.fields[col];
-                let available = field.available_at(row);
                 let price = field.cells.get(row).map(|c| c.price).unwrap_or(field.price);
                 let picked = self.grid_cells.contains(&(col, row));
-                // 可订=绿、已被预定=红、选中=主题色高亮。
+                // 不按接口的格况着色：放号前接口不返回（或返回不可信的）格况，
+                // 一律显示成统一的可预选样式，只有选中态用主题色高亮。
                 let (fill, line, text) = if picked {
                     (primary, primary, primary_foreground)
-                } else if available {
-                    (success.opacity(0.22), success.opacity(0.7), foreground)
                 } else {
-                    (danger.opacity(0.18), danger.opacity(0.6), muted)
+                    (bg, border, foreground)
                 };
                 let cell = div()
                     .id(("cell", row * 64 + col))
@@ -754,7 +759,7 @@ impl VenueApp {
                     self.grid_total()
                 )
             }
-            None => "点绿色格子选择时段：同一场地可连选多个半小时，再点一次取消（红色为已被预定）".to_string(),
+            None => "点格子预选时段：同一场地可连选多个半小时，再点一次取消".to_string(),
         };
 
         // 第三步：下单参数与提交。

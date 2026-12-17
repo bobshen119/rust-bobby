@@ -44,7 +44,12 @@ pub fn grid_range(cells: &BTreeSet<(usize, usize)>, labels: &[String]) -> Option
     let min = *rows.iter().min()?;
     let max = *rows.iter().max()?;
     let start = labels.get(min)?.clone();
-    let end = labels.get(max + 1).cloned().unwrap_or_else(|| default_end(&start));
+    // 结束时间取「最后一格的下一行」；若最后一行已是时间轴末格，就用最后一格的
+    // 起始时间 + 半小时。用起始格计算会把整段压成第一个半小时。
+    let end = match labels.get(max + 1) {
+        Some(e) => e.clone(),
+        None => default_end(labels.get(max)?),
+    };
     Some((col, start, end))
 }
 
@@ -101,6 +106,15 @@ mod tests {
         assert_eq!(
             grid_range(&cells(&[(0, 1)]), &labels),
             Some((0, "07:30".to_string(), "08:00".to_string()))
+        );
+    }
+
+    #[test]
+    fn 选中到末格时按最后一格补半小时() {
+        let labels = labels(&["20:00", "20:30", "21:00", "21:30"]);
+        assert_eq!(
+            grid_range(&cells(&[(0, 0), (0, 1), (0, 2), (0, 3)]), &labels),
+            Some((0, "20:00".to_string(), "22:00".to_string()))
         );
     }
 }

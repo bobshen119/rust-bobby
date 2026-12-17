@@ -81,16 +81,23 @@ pub fn wait_until(target: NaiveDateTime, cancel: &AtomicBool, log: &LogFn) -> bo
         }
         let remaining = (target_dt - Local::now()).num_milliseconds();
         if remaining <= 0 {
-            log(LogLevel::Info, "已到下单时间，开始下单".to_string());
-            return true;
+            break;
+        }
+        if remaining <= 20 {
+            // 最后 20ms 自旋：放号是整秒开抢，sleep 的调度抖动会让我们晚于整秒发出请求。
+            std::hint::spin_loop();
+            continue;
         }
         let secs = remaining / 1000;
         if secs >= 1 && secs / 60 != last_log {
             last_log = secs / 60;
             log(LogLevel::Info, format!("剩余等待 {:.1} 分钟", remaining as f64 / 60000.0));
         }
-        thread::sleep(Duration::from_millis(remaining.clamp(10, 200) as u64));
+        // 留出 20ms 余量给上面的自旋收尾，避免一觉睡过头。
+        thread::sleep(Duration::from_millis((remaining - 20).clamp(10, 200) as u64));
     }
+    log(LogLevel::Info, "已到下单时间，开始下单".to_string());
+    true
 }
 
 /// 并发循环下单，直到成功、被取消或轮数用尽。返回是否成功。
