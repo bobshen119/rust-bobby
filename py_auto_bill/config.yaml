@@ -2,7 +2,7 @@
 # 运行 `uv run python main.py` 时读取本文件。
 
 # token：每次启动前由用户在终端输入，这里留空即可。
-token: "Bearer Eel7jKzVvugdBvo9M0OqOEIWVOoIVtnYBALXVR_prEaBs1S316SjK-QuV37A4hrEbBPDmCrVsgt9dm4ddg2neXYVfboGiXVQGuew7xb9i0KHhzzeKXSWbIcxrNqnQpyG"
+token: "Bearer NNoTvGQ2JKFl7NFTzPweJ-rLz3-yy8l7uGsFRzGRDETb0XQtr2oBb_iEPU0RPWU0h3pj4SYfivXAIyHA1PXWZaBgQFbVwwF-CwEeEsDh-UmTPgWjX7qDutda-YNkQBtP"
 
 # 下单接口地址（文档已总结，直接使用）
 base_url: "https://api3.dongxinwl.cn/api-app/book/field"
