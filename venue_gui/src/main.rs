@@ -1,12 +1,15 @@
 //! 场馆预订桌面工具（Rust + GPUI）。
 
 mod app;
+mod auto;
 mod booking;
 mod client;
 mod config;
 mod crypto;
 mod grid;
 mod order;
+mod py_config;
+mod root;
 mod slots;
 
 use gpui_kit::component::Theme;
@@ -62,7 +65,7 @@ fn open_main_window(cx: &mut App) -> bool {
     };
     let opened = gpui_kit::open_window(options, cx, |window, cx| {
         window.set_window_title(APP_TITLE);
-        cx.new(|cx| app::VenueApp::new(window, cx))
+        cx.new(|cx| root::RootApp::new(window, cx))
     })
     .is_ok();
     if opened {

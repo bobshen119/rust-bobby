@@ -83,11 +83,6 @@ impl Field {
             .filter(|p| *p > 0)
             .unwrap_or(self.price)
     }
-
-    /// 第 `row` 个半小时是否可预订。
-    pub fn available_at(&self, row: usize) -> bool {
-        matches!(self.cells.get(row).map(|c| c.status), Some(SlotStatus::Available))
-    }
 }
 
 /// 下单结果状态。
@@ -451,7 +446,6 @@ mod tests {
         // 接口未提供 timeList，格况为空、价格回退默认价
         assert!(parsed.fields[0].cells.is_empty());
         assert_eq!(parsed.fields[0].price, 0);
-        assert!(!parsed.fields[0].available_at(0));
         assert_eq!(parse_field_list(&data, 20).unwrap().fields[0].price, 20);
         assert!(parse_field_list(&json!({}), 0).is_err());
     }
@@ -473,8 +467,6 @@ mod tests {
         // fieldStatus=2 视为已订、=1 视为可订
         assert_eq!(f.cells[0].status, SlotStatus::Booked);
         assert_eq!(f.cells[1].status, SlotStatus::Available);
-        assert!(!f.available_at(0));
-        assert!(f.available_at(1));
         assert_eq!(f.cells.iter().filter(|c| c.status == SlotStatus::Booked).count(), 1);
         assert_eq!(f.price, 25);
     }
